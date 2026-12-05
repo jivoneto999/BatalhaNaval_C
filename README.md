@@ -264,6 +264,186 @@ Projeto em desenvolvimento.
 
 
 
+\## Etapa 05 - Structs e modelagem da frota
+
+
+
+\### Funcionalidades implementadas
+
+
+
+\- Criacao da estrutura Navio.
+
+\- Criacao da estrutura Jogador.
+
+\- Criacao de um vetor de cinco navios.
+
+\- Definicao do tamanho de cada navio.
+
+\- Inicializacao dos dados do jogador.
+
+\- Definicao do limite inicial de 50 tiros.
+
+\- Exibicao da frota.
+
+\- Calculo automatico do total de partes.
+
+\- Exibicao do placar inicial.
+
+
+
+\### Conceitos aplicados
+
+
+
+\- Structs.
+
+\- Typedef.
+
+\- Vetores de structs.
+
+\- Acesso aos atributos pelo operador ponto.
+
+\- Inicializacao de estruturas.
+
+\- Passagem de structs por valor.
+
+\- Parametros constantes.
+
+\- Operadores de acumulacao.
+
+\- Formatacao de strings.
+
+
+
+\### Novas funcoes
+
+
+
+\- exibirFrota(): apresenta os dados dos navios
+
+&#x20; e calcula o total de partes da frota.
+
+
+
+\- exibirPlacar(): apresenta o nome do jogador,
+
+&#x20; os tiros restantes e a quantidade de acertos.
+
+
+
+\### Pendencias
+
+
+
+\- Posicionamento manual dos navios.
+
+\- Posicionamento aleatorio.
+
+\- Leitura e validacao das coordenadas.
+
+\- Sistema de disparos.
+
+\- Atualizacao do placar.
+
+\- Identificacao de vitoria e derrota.
+
+
+
+
+
+\## Etapa 06 - Posicionamento manual dos navios
+
+
+
+\### Funcionalidades implementadas
+
+
+
+\- Posicionamento manual dos cinco navios.
+
+\- Orientacao horizontal e vertical.
+
+\- Conversao de coordenadas em indices.
+
+\- Validacao dos limites do tabuleiro.
+
+\- Prevencao de sobreposicao dos navios.
+
+\- Registro dos identificadores na matriz real.
+
+\- Atualizacao das structs por ponteiros.
+
+\- Visualizacao do tabuleiro real.
+
+\- Ocultacao da frota apos o posicionamento.
+
+\- Cancelamento do posicionamento.
+
+\- Limpeza da tela entre as operacoes.
+
+
+
+\### Conceitos aplicados
+
+
+
+\- Ponteiros.
+
+\- Passagem de estruturas por referencia via ponteiros.
+
+\- Operador de endereco (\&).
+
+\- Operador de acesso por ponteiro (->).
+
+\- Operador ternario.
+
+\- Operadores logicos.
+
+\- Biblioteca ctype.h.
+
+\- Manipulacao de caracteres.
+
+\- Validacao de matrizes.
+
+\- Estruturas condicionais e de repeticao.
+
+
+
+\### Novas funcoes
+
+
+
+\- lerLinha()
+
+\- lerPosicionamento()
+
+\- validarPosicao()
+
+\- posicionarNavio()
+
+\- posicionarFrotaManual()
+
+
+
+\### Pendencias
+
+
+
+\- Posicionamento aleatorio.
+
+\- Sistema de disparos.
+
+\- Atualizacao do placar.
+
+\- Vitoria e derrota.
+
+\- Ranking persistente.
+
+
+
+
+
 
 
 
