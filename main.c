@@ -7,6 +7,8 @@
 #define TAMANHO 10
 #define AGUA 0
 #define OCULTO 0
+#define ACERTO 1
+#define ERRO 2
 
 /* Limpa o terminal */
 void limparTela(void)
@@ -20,6 +22,7 @@ void pausarTela(void)
     int caractere;
 
     printf("\nPressione ENTER para continuar...");
+    fflush(stdout);
 
     while ((caractere = getchar()) != '\n'
            && caractere != EOF)
@@ -55,7 +58,6 @@ int lerOpcao(void)
         return 0;
     }
 
-    /* Descarta entradas maiores que o buffer */
     if (strchr(entrada, '\n') == NULL && !feof(stdin))
     {
         while ((caractere = getchar()) != '\n'
@@ -66,7 +68,6 @@ int lerOpcao(void)
         return -1;
     }
 
-    /* Valida a entrada */
     if (sscanf(entrada, " %1d %c", &opcao, &extra) != 1)
     {
         return -1;
@@ -80,14 +81,14 @@ void exibirInstrucoes(void)
 {
     printf("========== INSTRUCOES ==========\n");
     printf("O tabuleiro possui 10 linhas e 10 colunas.\n");
-    printf("Informe uma linha e uma coluna para atirar.\n");
+    printf("As linhas vao de 1 a 10 e as colunas de A a J.\n");
     printf("Encontre e afunde todos os navios.\n");
     printf("Voce possui uma quantidade limitada de tiros.\n");
     printf("Nao repita disparos na mesma posicao.\n");
     printf("================================\n");
 }
 
-/* Inicializa todas as posicoes de um tabuleiro */
+/* Inicializa todas as posicoes de uma matriz */
 void inicializarTabuleiro(
     int tabuleiro[TAMANHO][TAMANHO],
     int valor)
@@ -103,6 +104,92 @@ void inicializarTabuleiro(
     }
 }
 
+/* Desenha a borda horizontal do tabuleiro */
+void exibirBorda(void)
+{
+    int j;
+
+    printf("    +");
+
+    for (j = 0; j < 2 * TAMANHO - 1; j++)
+    {
+        printf("-");
+    }
+
+    printf("+\n");
+}
+
+/* Exibe o tabuleiro visivel ao jogador */
+void exibirTabuleiro(
+    int tabuleiro[TAMANHO][TAMANHO])
+{
+    int i, j;
+
+    /* Exibe as letras das colunas */
+    printf("     ");
+
+    for (j = 0; j < TAMANHO; j++)
+    {
+        printf("%c", 'A' + j);
+
+        if (j < TAMANHO - 1)
+        {
+            printf(" ");
+        }
+    }
+
+    printf("\n");
+
+    /* Borda superior */
+    exibirBorda();
+
+    /* Percorre todas as linhas */
+    for (i = 0; i < TAMANHO; i++)
+    {
+        printf("%2d  |", i + 1);
+
+        /* Percorre todas as colunas */
+        for (j = 0; j < TAMANHO; j++)
+        {
+            switch (tabuleiro[i][j])
+            {
+                case OCULTO:
+                    printf("~");
+                    break;
+
+                case ACERTO:
+                    printf("X");
+                    break;
+
+                case ERRO:
+                    printf("O");
+                    break;
+
+                default:
+                    printf("?");
+                    break;
+            }
+
+            /* Separa as colunas */
+            if (j < TAMANHO - 1)
+            {
+                printf(" ");
+            }
+        }
+
+        printf("|\n");
+    }
+
+    /* Borda inferior */
+    exibirBorda();
+
+    /* Legenda dos simbolos */
+    printf("\nLEGENDA:\n");
+    printf("~ - Area oculta\n");
+    printf("X - Acerto\n");
+    printf("O - Erro\n");
+}
+
 /* Prepara uma nova partida */
 void novaPartida(void)
 {
@@ -112,22 +199,11 @@ void novaPartida(void)
     inicializarTabuleiro(tabuleiroReal, AGUA);
     inicializarTabuleiro(tabuleiroVisivel, OCULTO);
 
-    printf("========== NOVA PARTIDA ==========\n");
-    printf("Tabuleiro real inicializado.\n");
-    printf("Tabuleiro visivel inicializado.\n");
-    printf("Dimensoes: %d x %d\n", TAMANHO, TAMANHO);
+    printf("================================\n");
+    printf("         BATALHA NAVAL\n");
+    printf("================================\n\n");
 
-    /* Verificacao temporaria das matrizes */
-    printf("Real[0][0]: %d\n", tabuleiroReal[0][0]);
-
-    printf("Real[9][9]: %d\n",
-           tabuleiroReal[TAMANHO - 1][TAMANHO - 1]);
-
-    printf("Visivel[0][0]: %d\n",
-           tabuleiroVisivel[0][0]);
-
-    printf("Visivel[9][9]: %d\n",
-           tabuleiroVisivel[TAMANHO - 1][TAMANHO - 1]);
+    exibirTabuleiro(tabuleiroVisivel);
 }
 
 /* Funcao principal */
@@ -137,14 +213,12 @@ int main(void)
 
     do
     {
-        /* Limpa a tela antes de exibir o menu */
         limparTela();
 
         exibirMenu();
 
         opcao = lerOpcao();
 
-        /* Limpa a tela antes de executar a opcao */
         limparTela();
 
         switch (opcao)
@@ -172,7 +246,6 @@ int main(void)
                 break;
         }
 
-        /* Aguarda antes de retornar ao menu */
         if (opcao != 0)
         {
             pausarTela();

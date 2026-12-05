@@ -180,5 +180,91 @@ Projeto em desenvolvimento.
 
 
 
+\## Etapa 03.1 - Melhoria da navegacao
+
+
+
+\- Implementacao da funcao limparTela().
+
+\- Implementacao da funcao pausarTela().
+
+\- Limpeza do terminal entre as funcionalidades.
+
+\- Pausa antes do retorno ao menu principal.
+
+\- Melhoria da legibilidade e usabilidade.
+
+
+
+
+
+\## Etapa 04 - Exibicao do tabuleiro
+
+
+
+\### Funcionalidades implementadas
+
+
+
+\- Representacao visual do tabuleiro 10x10.
+
+\- Identificacao das colunas de A ate J.
+
+\- Identificacao das linhas de 1 ate 10.
+
+\- Geracao automatica das bordas.
+
+\- Representacao de areas ocultas, acertos e erros.
+
+\- Exibicao da legenda do jogo.
+
+
+
+\### Conceitos aplicados
+
+
+
+\- Matrizes bidimensionais.
+
+\- Lacos de repeticao aninhados.
+
+\- Estrutura condicional switch case.
+
+\- Manipulacao de caracteres.
+
+\- Formatacao de saida com printf.
+
+\- Reutilizacao de funcoes.
+
+\- Constantes simbolicas.
+
+
+
+\### Novas funcoes
+
+
+
+\- exibirBorda(): desenha a borda horizontal.
+
+\- exibirTabuleiro(): apresenta a matriz ao jogador.
+
+
+
+\### Pendencias
+
+
+
+\- Modelagem das structs.
+
+\- Posicionamento dos navios.
+
+\- Sistema de disparos.
+
+\- Controle de pontuacao.
+
+
+
+
+
 
 
