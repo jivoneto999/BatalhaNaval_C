@@ -73,6 +73,7 @@ void exibirInstrucoes(void)
     printf("Encontre e afunde os %d navios.\n", QUANTIDADE_NAVIOS);
     printf("Voce possui %d tiros.\n", LIMITE_TIROS);
     printf("Nao repita disparos na mesma posicao.\n");
+    printf("Escolha posicionamento manual ou aleatorio.\n");
     printf("Posicionamento manual: A1 H ou A1 V.\n");
     printf("H: horizontal; V: vertical.\n");
 }
@@ -285,8 +286,64 @@ int posicionarFrotaManual(int tabuleiro[TAMANHO][TAMANHO],
     return 1;
 }
 
+/* Sorteia a posicao de cada navio, sem sobreposicao. */
+int posicionarFrotaAleatoria(int tabuleiro[TAMANHO][TAMANHO],
+                             Navio frota[QUANTIDADE_NAVIOS])
+{
+    int i, tentativa, linha, coluna;
+    char orientacao;
+
+    for (i = 0; i < QUANTIDADE_NAVIOS; i++)
+    {
+        for (tentativa = 0; tentativa < MAX_TENTATIVAS; tentativa++)
+        {
+            linha = rand() % TAMANHO;
+            coluna = rand() % TAMANHO;
+            orientacao = (rand() % 2 == 0) ? 'H' : 'V';
+
+            if (validarPosicao(tabuleiro, linha, coluna,
+                              frota[i].tamanho, orientacao) == POSICAO_VALIDA)
+            {
+                posicionarNavio(tabuleiro, &frota[i], i + 1,
+                                linha, coluna, orientacao);
+                break;
+            }
+        }
+
+        /* Evita um laco infinito caso nao seja possivel posicionar. */
+        if (tentativa == MAX_TENTATIVAS)
+            return 0;
+    }
+    return 1;
+}
+
+/* Seleciona como a frota sera posicionada. */
+int escolherPosicionamento(void)
+{
+    int opcao;
+
+    do
+    {
+        limparTela();
+        printf("========== NOVA PARTIDA ==========\n");
+        printf("1 - Posicionamento manual\n");
+        printf("2 - Posicionamento aleatorio\n");
+        printf("0 - Voltar ao menu\n");
+        opcao = lerOpcao();
+
+        if (opcao != 0 && opcao != 1 && opcao != 2)
+        {
+            printf("\nOpcao invalida! Tente novamente.\n");
+            pausarTela();
+        }
+    } while (opcao != 0 && opcao != 1 && opcao != 2);
+
+    return opcao;
+}
+
 void novaPartida(void)
 {
+    int modo;
     int tabuleiroReal[TAMANHO][TAMANHO];
     int tabuleiroVisivel[TAMANHO][TAMANHO];
     Navio frota[QUANTIDADE_NAVIOS] =
@@ -302,21 +359,45 @@ void novaPartida(void)
     inicializarTabuleiro(tabuleiroReal, AGUA);
     inicializarTabuleiro(tabuleiroVisivel, OCULTO);
 
-    if (!posicionarFrotaManual(tabuleiroReal, frota))
+    modo = escolherPosicionamento();
+
+    if (modo == 0)
     {
         limparTela();
-        printf("Posicionamento cancelado.\n");
+        printf("Partida cancelada.\n");
         return;
     }
 
-    limparTela();
-    printf("========== FROTA POSICIONADA ==========\n\n");
-    exibirTabuleiro(tabuleiroReal, 1);
-    printf("\nTodos os navios foram posicionados!\n");
-    pausarTela();
+    if (modo == 1)
+    {
+        if (!posicionarFrotaManual(tabuleiroReal, frota))
+        {
+            limparTela();
+            printf("Posicionamento cancelado.\n");
+            return;
+        }
+
+        limparTela();
+        printf("========== FROTA POSICIONADA ==========\n\n");
+        exibirTabuleiro(tabuleiroReal, 1);
+        printf("\nTodos os navios foram posicionados!\n");
+        pausarTela();
+    }
+    else
+    {
+        if (!posicionarFrotaAleatoria(tabuleiroReal, frota))
+        {
+            limparTela();
+            printf("Nao foi possivel posicionar a frota. Inicie outra partida.\n");
+            return;
+        }
+    }
 
     limparTela();
     printf("========== BATALHA NAVAL ==========\n\n");
+    if (modo == 2)
+        printf("Frota posicionada aleatoriamente!\n\n");
+
     exibirTabuleiro(tabuleiroVisivel, 0);
     exibirFrota(frota);
     exibirPlacar(jogador);

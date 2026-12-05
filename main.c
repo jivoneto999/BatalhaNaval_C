@@ -1,10 +1,15 @@
 #include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
 #include "funcoes.h"
 
 /* Ponto de entrada e controle do menu principal. */
 int main(void)
 {
     int opcao;
+
+    /* Inicializa o gerador pseudoaleatorio uma vez por execucao. */
+    srand((unsigned int)time(NULL));
     do
     {
         limparTela();

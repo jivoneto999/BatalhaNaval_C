@@ -9,6 +9,7 @@
 #define ERRO 2
 #define QUANTIDADE_NAVIOS 5
 #define LIMITE_TIROS 50
+#define MAX_TENTATIVAS 1000
 
 #define POSICAO_VALIDA 1
 #define POSICAO_INVALIDA 0
@@ -50,6 +51,9 @@ void posicionarNavio(int tabuleiro[TAMANHO][TAMANHO], Navio *navio,
                      int id, int linha, int coluna, char orientacao);
 int posicionarFrotaManual(int tabuleiro[TAMANHO][TAMANHO],
                           Navio frota[QUANTIDADE_NAVIOS]);
+int posicionarFrotaAleatoria(int tabuleiro[TAMANHO][TAMANHO],
+                             Navio frota[QUANTIDADE_NAVIOS]);
+int escolherPosicionamento(void);
 void novaPartida(void);
 
 #endif
