@@ -1,0 +1,55 @@
+#ifndef FUNCOES_H
+#define FUNCOES_H
+
+/* Constantes e tipos compartilhados */
+#define TAMANHO 10
+#define AGUA 0
+#define OCULTO 0
+#define ACERTO 1
+#define ERRO 2
+#define QUANTIDADE_NAVIOS 5
+#define LIMITE_TIROS 50
+
+#define POSICAO_VALIDA 1
+#define POSICAO_INVALIDA 0
+#define SOBREPOSICAO -1
+
+typedef struct
+{
+    char nome[30];
+    int tamanho;
+    int linha;
+    int coluna;
+    char orientacao;
+    int partesAtingidas;
+} Navio;
+
+typedef struct
+{
+    char nome[50];
+    int tirosRestantes;
+    int acertos;
+} Jogador;
+
+/* Prototipos das funcoes do jogo */
+void limparTela(void);
+void pausarTela(void);
+int lerLinha(char entrada[], int capacidade);
+void exibirMenu(void);
+int lerOpcao(void);
+void exibirInstrucoes(void);
+void inicializarTabuleiro(int tabuleiro[TAMANHO][TAMANHO], int valor);
+void exibirBorda(void);
+void exibirTabuleiro(int tabuleiro[TAMANHO][TAMANHO], int revelar);
+void exibirFrota(const Navio frota[QUANTIDADE_NAVIOS]);
+void exibirPlacar(Jogador jogador);
+int lerPosicionamento(int *linha, int *coluna, char *orientacao);
+int validarPosicao(int tabuleiro[TAMANHO][TAMANHO], int linha,
+                   int coluna, int tamanho, char orientacao);
+void posicionarNavio(int tabuleiro[TAMANHO][TAMANHO], Navio *navio,
+                     int id, int linha, int coluna, char orientacao);
+int posicionarFrotaManual(int tabuleiro[TAMANHO][TAMANHO],
+                          Navio frota[QUANTIDADE_NAVIOS]);
+void novaPartida(void);
+
+#endif

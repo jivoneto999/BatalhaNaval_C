@@ -444,6 +444,92 @@ Projeto em desenvolvimento.
 
 
 
+\## Etapa 06.1 - Modularizacao do codigo
+
+
+
+\### Alteracoes realizadas
+
+
+
+\- Separacao do codigo-fonte em tres arquivos.
+
+\- Criacao do cabecalho funcoes.h.
+
+\- Criacao do arquivo de implementacao funcoes.c.
+
+\- Centralizacao das constantes e structs.
+
+\- Declaracao dos prototipos das funcoes.
+
+\- Implementacao de protecao contra inclusao duplicada.
+
+\- Simplificacao do arquivo main.c.
+
+\- Preservacao das funcionalidades anteriores.
+
+
+
+\### Estrutura dos arquivos
+
+
+
+\- main.c: ponto de entrada e controle do menu.
+
+\- funcoes.h: constantes, structs e prototipos.
+
+\- funcoes.c: implementacao das funcoes.
+
+
+
+\### Conceitos aplicados
+
+
+
+\- Modularizacao de software.
+
+\- Arquivos de cabecalho.
+
+\- Prototipos de funcoes.
+
+\- Diretivas de pre-processamento.
+
+\- Separacao de responsabilidades.
+
+\- Compilacao e linkedicao.
+
+
+
+\### Compilacao
+
+
+
+gcc -Wall -Wextra -std=c99 main.c funcoes.c -o batalha\_naval.exe
+
+
+
+\### Execucao
+
+
+
+.\\batalha\_naval.exe
+
+
+
+\### Testes
+
+
+
+Comparacao do comportamento da versao original
+
+com a versao modularizada, sem alteracoes nas
+
+funcionalidades existentes nos cenarios testados.
+
+
+
+
+
 
 
 
