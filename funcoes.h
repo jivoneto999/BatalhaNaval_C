@@ -15,6 +15,10 @@
 #define POSICAO_INVALIDA 0
 #define SOBREPOSICAO -1
 
+/* Retornos do sistema de disparos (ACERTO e ERRO ja definidos). */
+#define DISPARO_INVALIDO -1
+#define DISPARO_REPETIDO -2
+
 typedef struct
 {
     char nome[30];
@@ -54,6 +58,15 @@ int posicionarFrotaManual(int tabuleiro[TAMANHO][TAMANHO],
 int posicionarFrotaAleatoria(int tabuleiro[TAMANHO][TAMANHO],
                              Navio frota[QUANTIDADE_NAVIOS]);
 int escolherPosicionamento(void);
+int lerDisparo(int *linha, int *coluna);
+int realizarDisparo(int tabuleiroReal[TAMANHO][TAMANHO],
+                    int tabuleiroVisivel[TAMANHO][TAMANHO],
+                    Navio frota[QUANTIDADE_NAVIOS], Jogador *jogador,
+                    int linha, int coluna);
+int contarPartesFrota(const Navio frota[QUANTIDADE_NAVIOS]);
+void jogarPartida(int tabuleiroReal[TAMANHO][TAMANHO],
+                  int tabuleiroVisivel[TAMANHO][TAMANHO],
+                  Navio frota[QUANTIDADE_NAVIOS], Jogador *jogador);
 void novaPartida(void);
 
 #endif

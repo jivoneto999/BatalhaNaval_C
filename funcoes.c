@@ -73,6 +73,9 @@ void exibirInstrucoes(void)
     printf("Encontre e afunde os %d navios.\n", QUANTIDADE_NAVIOS);
     printf("Voce possui %d tiros.\n", LIMITE_TIROS);
     printf("Nao repita disparos na mesma posicao.\n");
+    printf("Disparo: digite uma coordenada, como A1 ou J10.\n");
+    printf("Entradas invalidas e tiros repetidos nao gastam municao.\n");
+    printf("Digite 0 durante os disparos para voltar ao menu.\n");
     printf("Escolha posicionamento manual ou aleatorio.\n");
     printf("Posicionamento manual: A1 H ou A1 V.\n");
     printf("H: horizontal; V: vertical.\n");
@@ -148,15 +151,15 @@ void exibirTabuleiro(int tabuleiro[TAMANHO][TAMANHO], int revelar)
 
 void exibirFrota(const Navio frota[QUANTIDADE_NAVIOS])
 {
-    int i, totalPartes = 0;
+    int i;
     printf("\n============== FROTA ==============\n");
     for (i = 0; i < QUANTIDADE_NAVIOS; i++)
     {
-        printf("%d - %-17s %d/%d atingidas\n", i + 1,
-               frota[i].nome, frota[i].partesAtingidas, frota[i].tamanho);
-        totalPartes += frota[i].tamanho;
+        printf("%d - %-17s %d/%d atingidas%s\n", i + 1,
+               frota[i].nome, frota[i].partesAtingidas, frota[i].tamanho,
+               frota[i].partesAtingidas == frota[i].tamanho ? " [AFUNDADO]" : "");
     }
-    printf("Total de partes: %d\n", totalPartes);
+    printf("Total de partes: %d\n", contarPartesFrota(frota));
 }
 
 void exibirPlacar(Jogador jogador)
@@ -164,7 +167,9 @@ void exibirPlacar(Jogador jogador)
     printf("\n============= PLACAR =============\n");
     printf("Jogador: %s\n", jogador.nome);
     printf("Tiros restantes: %d\n", jogador.tirosRestantes);
+    printf("Tiros utilizados: %d\n", LIMITE_TIROS - jogador.tirosRestantes);
     printf("Acertos: %d\n", jogador.acertos);
+    printf("Erros: %d\n", LIMITE_TIROS - jogador.tirosRestantes - jogador.acertos);
 }
 
 /* Le a coordenada e orientacao. Retorna 0 ao cancelar ou no EOF. */
@@ -341,6 +346,149 @@ int escolherPosicionamento(void)
     return opcao;
 }
 
+/* Le um disparo como A1 ou J10. Retorna 0 ao cancelar ou no EOF. */
+int lerDisparo(int *linha, int *coluna)
+{
+    char entrada[100], letra, numeroTexto[3], extra;
+    int numero, resultado;
+
+    printf("\nCoordenada do disparo (ex.: A1) ou 0 para voltar: ");
+    fflush(stdout);
+    resultado = lerLinha(entrada, sizeof(entrada));
+    if (resultado != 1)
+        return resultado;
+
+    if (sscanf(entrada, " %c %c", &letra, &extra) == 1 && letra == '0')
+        return 0;
+
+    /* Aceita ate dois algarismos e rejeita caracteres adicionais. */
+    if (sscanf(entrada, " %c %2[0-9] %c", &letra, numeroTexto, &extra) != 2)
+        return -1;
+
+    letra = (char)toupper((unsigned char)letra);
+    numero = atoi(numeroTexto);
+
+    if (letra < 'A' || letra >= 'A' + TAMANHO ||
+        numero < 1 || numero > TAMANHO)
+        return -1;
+
+    *linha = numero - 1;
+    *coluna = letra - 'A';
+    return 1;
+}
+
+/* Atualiza as duas informacoes de jogo: tabuleiro visivel e placar.
+   O tabuleiro real conserva os identificadores dos navios. */
+int realizarDisparo(int tabuleiroReal[TAMANHO][TAMANHO],
+                    int tabuleiroVisivel[TAMANHO][TAMANHO],
+                    Navio frota[QUANTIDADE_NAVIOS], Jogador *jogador,
+                    int linha, int coluna)
+{
+    int idNavio;
+
+    /* Valida antes de acessar qualquer elemento da matriz. */
+    if (linha < 0 || linha >= TAMANHO ||
+        coluna < 0 || coluna >= TAMANHO || jogador->tirosRestantes <= 0)
+        return DISPARO_INVALIDO;
+
+    /* Uma posicao so pode receber um disparo valido. */
+    if (tabuleiroVisivel[linha][coluna] != OCULTO)
+        return DISPARO_REPETIDO;
+
+    idNavio = tabuleiroReal[linha][coluna];
+    if (idNavio < AGUA || idNavio > QUANTIDADE_NAVIOS)
+        return DISPARO_INVALIDO;
+
+    jogador->tirosRestantes--;
+
+    if (idNavio == AGUA)
+    {
+        tabuleiroVisivel[linha][coluna] = ERRO;
+        return ERRO;
+    }
+
+    tabuleiroVisivel[linha][coluna] = ACERTO;
+    jogador->acertos++;
+    frota[idNavio - 1].partesAtingidas++;
+    return ACERTO;
+}
+
+/* Calcula a quantidade de segmentos a serem atingidos. */
+int contarPartesFrota(const Navio frota[QUANTIDADE_NAVIOS])
+{
+    int i, total = 0;
+    for (i = 0; i < QUANTIDADE_NAVIOS; i++)
+        total += frota[i].tamanho;
+    return total;
+}
+
+/* Controla os disparos e redesenha o tabuleiro a cada jogada. */
+void jogarPartida(int tabuleiroReal[TAMANHO][TAMANHO],
+                  int tabuleiroVisivel[TAMANHO][TAMANHO],
+                  Navio frota[QUANTIDADE_NAVIOS], Jogador *jogador)
+{
+    int linha = 0, coluna = 0, leitura, idNavio;
+    int resultado = 0;
+    int totalPartes = contarPartesFrota(frota);
+
+    while (1)
+    {
+        limparTela();
+        printf("========== BATALHA NAVAL ==========\n\n");
+        exibirTabuleiro(tabuleiroVisivel, 0);
+        exibirFrota(frota);
+        exibirPlacar(*jogador);
+
+        /* Exibe o resultado anterior junto ao tabuleiro atualizado. */
+        switch (resultado)
+        {
+            case ACERTO:
+                idNavio = tabuleiroReal[linha][coluna];
+                printf("\n%c%d: Acertou o %s!\n", 'A' + coluna, linha + 1,
+                       frota[idNavio - 1].nome);
+                if (frota[idNavio - 1].partesAtingidas == frota[idNavio - 1].tamanho)
+                    printf("Navio afundado!\n");
+                break;
+            case ERRO:
+                printf("\n%c%d: Agua!\n", 'A' + coluna, linha + 1);
+                break;
+            case DISPARO_INVALIDO:
+                printf("\nCoordenada invalida! Use A1 ate J10. Nenhum tiro gasto.\n");
+                break;
+            case DISPARO_REPETIDO:
+                printf("\nVoce ja atirou nessa posicao! Nenhum tiro gasto.\n");
+                break;
+        }
+
+        /* Encerra o ciclo; a tela formal de resultado fica para a etapa 10. */
+        if (jogador->acertos == totalPartes)
+        {
+            printf("\nFim dos disparos: todas as partes foram atingidas.\n");
+            return;
+        }
+        if (jogador->tirosRestantes == 0)
+        {
+            printf("\nFim dos disparos: nao ha mais tiros disponiveis.\n");
+            return;
+        }
+
+        leitura = lerDisparo(&linha, &coluna);
+        if (leitura == 0)
+        {
+            printf("\nPartida cancelada.\n");
+            return;
+        }
+        if (leitura == -1)
+        {
+            resultado = DISPARO_INVALIDO;
+            continue;
+        }
+
+        resultado = realizarDisparo(tabuleiroReal, tabuleiroVisivel,
+                                    frota, jogador, linha, coluna);
+    }
+}
+
 void novaPartida(void)
 {
     int modo;
@@ -393,13 +541,6 @@ void novaPartida(void)
         }
     }
 
-    limparTela();
-    printf("========== BATALHA NAVAL ==========\n\n");
-    if (modo == 2)
-        printf("Frota posicionada aleatoriamente!\n\n");
-
-    exibirTabuleiro(tabuleiroVisivel, 0);
-    exibirFrota(frota);
-    exibirPlacar(jogador);
-    printf("\nSistema de disparos em desenvolvimento.\n");
+    /* A frota permanece oculta durante todos os disparos. */
+    jogarPartida(tabuleiroReal, tabuleiroVisivel, frota, &jogador);
 }
