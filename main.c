@@ -25,8 +25,7 @@ int main(void)
                 exibirInstrucoes();
                 break;
             case 3:
-                printf("========== RANKING ==========\n");
-                printf("Funcionalidade em desenvolvimento.\n");
+                exibirRanking();
                 break;
             case 0:
                 printf("Encerrando o jogo...\nObrigado por jogar!\n");

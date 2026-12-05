@@ -10,6 +10,9 @@
 #define QUANTIDADE_NAVIOS 5
 #define LIMITE_TIROS 50
 #define MAX_TENTATIVAS 1000
+#define MODO_NORMAL 1
+#define MODO_DIFICIL 2
+#define ARQUIVO_RANKING "ranking.txt"
 
 #define POSICAO_VALIDA 1
 #define POSICAO_INVALIDA 0
@@ -62,11 +65,16 @@ int lerDisparo(int *linha, int *coluna);
 int realizarDisparo(int tabuleiroReal[TAMANHO][TAMANHO],
                     int tabuleiroVisivel[TAMANHO][TAMANHO],
                     Navio frota[QUANTIDADE_NAVIOS], Jogador *jogador,
-                    int linha, int coluna);
+                    int linha, int coluna, int dificuldade);
 int contarPartesFrota(const Navio frota[QUANTIDADE_NAVIOS]);
 void jogarPartida(int tabuleiroReal[TAMANHO][TAMANHO],
                   int tabuleiroVisivel[TAMANHO][TAMANHO],
-                  Navio frota[QUANTIDADE_NAVIOS], Jogador *jogador);
+                  Navio frota[QUANTIDADE_NAVIOS], Jogador *jogador,
+                  int dificuldade);
+int escolherDificuldade(void);
+int lerNomeJogador(Jogador *jogador);
+int salvarVitoria(Jogador jogador, int dificuldade);
+void exibirRanking(void);
 void novaPartida(void);
 
 #endif

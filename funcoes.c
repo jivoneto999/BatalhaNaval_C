@@ -72,11 +72,14 @@ void exibirInstrucoes(void)
     printf("Linhas de 1 a 10 e colunas de A a J.\n");
     printf("Encontre e afunde os %d navios.\n", QUANTIDADE_NAVIOS);
     printf("Voce possui %d tiros.\n", LIMITE_TIROS);
-    printf("Nao repita disparos na mesma posicao.\n");
+    printf("Normal: exibe os disparos e bloqueia tiros repetidos.\n");
+    printf("Dificil: oculta os disparos; repeticoes gastam tiros.\n");
     printf("Disparo: digite uma coordenada, como A1 ou J10.\n");
-    printf("Entradas invalidas e tiros repetidos nao gastam municao.\n");
+    printf("Entradas invalidas nunca gastam municao.\n");
     printf("Digite 0 durante os disparos para voltar ao menu.\n");
     printf("Escolha posicionamento manual ou aleatorio.\n");
+    printf("No manual, outra pessoa monta a frota e entrega o teclado.\n");
+    printf("Vitorias sao registradas no ranking por dificuldade.\n");
     printf("Posicionamento manual: A1 H ou A1 V.\n");
     printf("H: horizontal; V: vertical.\n");
 }
@@ -169,7 +172,8 @@ void exibirPlacar(Jogador jogador)
     printf("Tiros restantes: %d\n", jogador.tirosRestantes);
     printf("Tiros utilizados: %d\n", LIMITE_TIROS - jogador.tirosRestantes);
     printf("Acertos: %d\n", jogador.acertos);
-    printf("Erros: %d\n", LIMITE_TIROS - jogador.tirosRestantes - jogador.acertos);
+    printf("Tiros sem novo acerto: %d\n",
+           LIMITE_TIROS - jogador.tirosRestantes - jogador.acertos);
 }
 
 /* Le a coordenada e orientacao. Retorna 0 ao cancelar ou no EOF. */
@@ -382,7 +386,7 @@ int lerDisparo(int *linha, int *coluna)
 int realizarDisparo(int tabuleiroReal[TAMANHO][TAMANHO],
                     int tabuleiroVisivel[TAMANHO][TAMANHO],
                     Navio frota[QUANTIDADE_NAVIOS], Jogador *jogador,
-                    int linha, int coluna)
+                    int linha, int coluna, int dificuldade)
 {
     int idNavio;
 
@@ -391,9 +395,13 @@ int realizarDisparo(int tabuleiroReal[TAMANHO][TAMANHO],
         coluna < 0 || coluna >= TAMANHO || jogador->tirosRestantes <= 0)
         return DISPARO_INVALIDO;
 
-    /* Uma posicao so pode receber um disparo valido. */
+    /* No dificil, repetir consome municao, mas nunca causa novo dano. */
     if (tabuleiroVisivel[linha][coluna] != OCULTO)
+    {
+        if (dificuldade == MODO_DIFICIL)
+            jogador->tirosRestantes--;
         return DISPARO_REPETIDO;
+    }
 
     idNavio = tabuleiroReal[linha][coluna];
     if (idNavio < AGUA || idNavio > QUANTIDADE_NAVIOS)
@@ -422,10 +430,209 @@ int contarPartesFrota(const Navio frota[QUANTIDADE_NAVIOS])
     return total;
 }
 
+/* Seleciona a dificuldade independentemente do posicionamento. */
+int escolherDificuldade(void)
+{
+    int opcao;
+    do
+    {
+        limparTela();
+        printf("========== DIFICULDADE ==========\n");
+        printf("1 - Normal: mostra disparos; repeticoes nao gastam tiros.\n");
+        printf("2 - Dificil: oculta disparos; repeticoes gastam tiros.\n");
+        printf("0 - Voltar ao menu\n");
+        opcao = lerOpcao();
+        if (opcao != 0 && opcao != MODO_NORMAL && opcao != MODO_DIFICIL)
+        {
+            printf("Opcao invalida!\n");
+            pausarTela();
+        }
+    } while (opcao != 0 && opcao != MODO_NORMAL && opcao != MODO_DIFICIL);
+    return opcao;
+}
+
+/* Le um nome nao vazio, sem caracteres de controle do arquivo. */
+int lerNomeJogador(Jogador *jogador)
+{
+    char entrada[100], *inicio, *fim, *p;
+    int leitura, valido;
+    while (1)
+    {
+        printf("Nome do jogador (ate 49 caracteres, 0 para voltar): ");
+        fflush(stdout);
+        leitura = lerLinha(entrada, sizeof(entrada));
+        if (leitura == 0)
+            return 0;
+        if (leitura == 1)
+        {
+            inicio = entrada;
+            while (isspace((unsigned char)*inicio))
+                inicio++;
+            fim = inicio + strlen(inicio);
+            while (fim > inicio && isspace((unsigned char)fim[-1]))
+                *--fim = '\0';
+            if (strcmp(inicio, "0") == 0)
+                return 0;
+            valido = *inicio != '\0' && strlen(inicio) < sizeof(jogador->nome);
+            for (p = inicio; *p != '\0'; p++)
+                if (iscntrl((unsigned char)*p))
+                    valido = 0;
+            if (valido)
+            {
+                strcpy(jogador->nome, inicio);
+                return 1;
+            }
+        }
+        printf("Nome invalido. Tente novamente.\n");
+    }
+}
+
+/* Cada vitoria gera uma linha: dificuldade, tabulacao, nome. */
+int salvarVitoria(Jogador jogador, int dificuldade)
+{
+    FILE *arquivo = fopen(ARQUIVO_RANKING, "a");
+    int escrito, fechado;
+    if (arquivo == NULL)
+        return 0;
+    escrito = fprintf(arquivo, "%d\t%s\n", dificuldade, jogador.nome);
+    fechado = fclose(arquivo);
+    return escrito >= 0 && fechado == 0;
+}
+
+typedef struct
+{
+    char nome[50];
+    unsigned long normal;
+    unsigned long dificil;
+} RegistroRanking;
+
+/* Ordena por total de vitorias; desempate alfabetico. */
+static int compararRanking(const void *a, const void *b)
+{
+    const RegistroRanking *x = a, *y = b;
+    unsigned long tx = x->normal + x->dificil;
+    unsigned long ty = y->normal + y->dificil;
+    if (tx > ty) return -1;
+    if (tx < ty) return 1;
+    return strcmp(x->nome, y->nome);
+}
+
+void exibirRanking(void)
+{
+    FILE *arquivo;
+    RegistroRanking *registros = NULL, *novo;
+    size_t quantidade = 0, capacidade = 0, i;
+    char entrada[100], *nome;
+    int dificuldade, falha = 0;
+
+    printf("========== RANKING DE VITORIAS ==========\n");
+    arquivo = fopen(ARQUIVO_RANKING, "r");
+    if (arquivo == NULL)
+    {
+        printf("Nenhum ranking disponivel ou arquivo inacessivel.\n");
+        return;
+    }
+    while (fgets(entrada, sizeof(entrada), arquivo) != NULL)
+    {
+        /* Ignora linhas incompletas ou malformadas. */
+        if (strchr(entrada, '\n') == NULL && !feof(arquivo))
+        {
+            int c;
+            while ((c = fgetc(arquivo)) != '\n' && c != EOF) { }
+            continue;
+        }
+        if ((entrada[0] != '1' && entrada[0] != '2') || entrada[1] != '\t')
+            continue;
+        dificuldade = entrada[0] - '0';
+        nome = entrada + 2;
+        nome[strcspn(nome, "\r\n")] = '\0';
+        if (*nome == '\0' || strlen(nome) >= sizeof(registros[0].nome) ||
+            strchr(nome, '\t') != NULL)
+            continue;
+        for (i = 0; i < quantidade; i++)
+            if (strcmp(registros[i].nome, nome) == 0)
+                break;
+        if (i == quantidade)
+        {
+            if (quantidade == capacidade)
+            {
+                size_t proxima = capacidade == 0 ? 16 : capacidade * 2;
+                if (proxima < capacidade || proxima > (size_t)-1 / sizeof(*registros))
+                {
+                    falha = 1;
+                    break;
+                }
+                novo = realloc(registros, proxima * sizeof(*registros));
+                if (novo == NULL)
+                {
+                    falha = 1;
+                    break;
+                }
+                registros = novo;
+                capacidade = proxima;
+            }
+            strcpy(registros[i].nome, nome);
+            registros[i].normal = 0;
+            registros[i].dificil = 0;
+            quantidade++;
+        }
+        if (dificuldade == MODO_NORMAL)
+            registros[i].normal++;
+        else
+            registros[i].dificil++;
+    }
+    if (ferror(arquivo)) falha = 1;
+    fclose(arquivo);
+    if (falha)
+        printf("Nao foi possivel carregar o ranking completo.\n");
+    else if (quantidade == 0)
+        printf("Nenhuma vitoria registrada.\n");
+    else
+    {
+        qsort(registros, quantidade, sizeof(*registros), compararRanking);
+        printf("%-4s %-49s %8s %8s %8s\n", "Pos.", "Jogador", "Normal", "Dificil", "Total");
+        for (i = 0; i < quantidade; i++)
+            printf("%-4lu %-49s %8lu %8lu %8lu\n", (unsigned long)(i + 1),
+                   registros[i].nome, registros[i].normal, registros[i].dificil,
+                   registros[i].normal + registros[i].dificil);
+    }
+    free(registros);
+}
+
+/* Exibe um tabuleiro sem marcas, mas conserva o historico na matriz visivel. */
+static void exibirTabuleiroDificil(void)
+{
+    int oculto[TAMANHO][TAMANHO];
+    inicializarTabuleiro(oculto, OCULTO);
+    exibirTabuleiro(oculto, 0);
+    printf("Modo dificil: historico de disparos oculto.\n");
+}
+
+/* Resultado formal: apenas vitorias sao gravadas. */
+static void finalizarPartida(Jogador jogador,
+                             const Navio frota[QUANTIDADE_NAVIOS],
+                             int dificuldade, int venceu)
+{
+    limparTela();
+    printf("========== %s ==========\n", venceu ? "VITORIA!" : "DERROTA!");
+    printf("%s\n", venceu ? "Todos os navios foram afundados!" : "Seus tiros acabaram!");
+    printf("Dificuldade: %s\n", dificuldade == MODO_DIFICIL ? "Dificil" : "Normal");
+    exibirFrota(frota);
+    exibirPlacar(jogador);
+    if (venceu)
+    {
+        if (salvarVitoria(jogador, dificuldade))
+            printf("\nVitoria registrada no ranking!\n");
+        else
+            printf("\nNao foi possivel salvar a vitoria no ranking.\n");
+    }
+}
+
 /* Controla os disparos e redesenha o tabuleiro a cada jogada. */
 void jogarPartida(int tabuleiroReal[TAMANHO][TAMANHO],
                   int tabuleiroVisivel[TAMANHO][TAMANHO],
-                  Navio frota[QUANTIDADE_NAVIOS], Jogador *jogador)
+                  Navio frota[QUANTIDADE_NAVIOS], Jogador *jogador,
+                  int dificuldade)
 {
     int linha = 0, coluna = 0, leitura, idNavio;
     int resultado = 0;
@@ -434,41 +641,48 @@ void jogarPartida(int tabuleiroReal[TAMANHO][TAMANHO],
     while (1)
     {
         limparTela();
-        printf("========== BATALHA NAVAL ==========\n\n");
-        exibirTabuleiro(tabuleiroVisivel, 0);
+        printf("========== BATALHA NAVAL ==========%s\n\n",
+               dificuldade == MODO_DIFICIL ? " [DIFICIL]" : " [NORMAL]");
+        if (dificuldade == MODO_DIFICIL)
+            exibirTabuleiroDificil();
+        else
+            exibirTabuleiro(tabuleiroVisivel, 0);
         exibirFrota(frota);
         exibirPlacar(*jogador);
 
-        /* Exibe o resultado anterior junto ao tabuleiro atualizado. */
         switch (resultado)
         {
             case ACERTO:
                 idNavio = tabuleiroReal[linha][coluna];
-                printf("\n%c%d: Acertou o %s!\n", 'A' + coluna, linha + 1,
-                       frota[idNavio - 1].nome);
+                if (dificuldade == MODO_NORMAL)
+                    printf("\n%c%d: ", 'A' + coluna, linha + 1);
+                else
+                    printf("\n");
+                printf("Acertou o %s!\n", frota[idNavio - 1].nome);
                 if (frota[idNavio - 1].partesAtingidas == frota[idNavio - 1].tamanho)
                     printf("Navio afundado!\n");
                 break;
             case ERRO:
-                printf("\n%c%d: Agua!\n", 'A' + coluna, linha + 1);
+                if (dificuldade == MODO_NORMAL)
+                    printf("\n%c%d: Agua!\n", 'A' + coluna, linha + 1);
+                else
+                    printf("\nAgua!\n");
                 break;
             case DISPARO_INVALIDO:
                 printf("\nCoordenada invalida! Use A1 ate J10. Nenhum tiro gasto.\n");
                 break;
             case DISPARO_REPETIDO:
-                printf("\nVoce ja atirou nessa posicao! Nenhum tiro gasto.\n");
+                printf("\nVoce ja atirou nessa posicao! %s\n",
+                       dificuldade == MODO_DIFICIL ? "Um tiro gasto; nenhum novo dano." : "Nenhum tiro gasto.");
                 break;
         }
 
-        /* Encerra o ciclo; a tela formal de resultado fica para a etapa 10. */
-        if (jogador->acertos == totalPartes)
+        /* Vitoria tem prioridade mesmo quando o ultimo tiro afunda a frota. */
+        if (jogador->acertos == totalPartes || jogador->tirosRestantes == 0)
         {
-            printf("\nFim dos disparos: todas as partes foram atingidas.\n");
-            return;
-        }
-        if (jogador->tirosRestantes == 0)
-        {
-            printf("\nFim dos disparos: nao ha mais tiros disponiveis.\n");
+            pausarTela();
+            finalizarPartida(*jogador, frota, dificuldade,
+                             jogador->acertos == totalPartes);
             return;
         }
 
@@ -483,15 +697,14 @@ void jogarPartida(int tabuleiroReal[TAMANHO][TAMANHO],
             resultado = DISPARO_INVALIDO;
             continue;
         }
-
         resultado = realizarDisparo(tabuleiroReal, tabuleiroVisivel,
-                                    frota, jogador, linha, coluna);
+                                    frota, jogador, linha, coluna, dificuldade);
     }
 }
 
 void novaPartida(void)
 {
-    int modo;
+    int modo, dificuldade;
     int tabuleiroReal[TAMANHO][TAMANHO];
     int tabuleiroVisivel[TAMANHO][TAMANHO];
     Navio frota[QUANTIDADE_NAVIOS] =
@@ -516,8 +729,26 @@ void novaPartida(void)
         return;
     }
 
+    dificuldade = escolherDificuldade();
+    if (dificuldade == 0)
+    {
+        limparTela();
+        printf("Partida cancelada.\n");
+        return;
+    }
+    limparTela();
+    if (!lerNomeJogador(&jogador))
+    {
+        limparTela();
+        printf("Partida cancelada.\n");
+        return;
+    }
+
     if (modo == 1)
     {
+        limparTela();
+        printf("Outra pessoa deve posicionar a frota sem o jogador olhar.\n");
+        pausarTela();
         if (!posicionarFrotaManual(tabuleiroReal, frota))
         {
             limparTela();
@@ -529,6 +760,10 @@ void novaPartida(void)
         printf("========== FROTA POSICIONADA ==========\n\n");
         exibirTabuleiro(tabuleiroReal, 1);
         printf("\nTodos os navios foram posicionados!\n");
+        printf("Pressione ENTER para ocultar a frota antes de entregar o teclado.\n");
+        pausarTela();
+        limparTela();
+        printf("%s, agora e sua vez de jogar!\n", jogador.nome);
         pausarTela();
     }
     else
@@ -542,5 +777,5 @@ void novaPartida(void)
     }
 
     /* A frota permanece oculta durante todos os disparos. */
-    jogarPartida(tabuleiroReal, tabuleiroVisivel, frota, &jogador);
+    jogarPartida(tabuleiroReal, tabuleiroVisivel, frota, &jogador, dificuldade);
 }
