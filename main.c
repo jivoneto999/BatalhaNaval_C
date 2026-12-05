@@ -9,6 +9,29 @@
 #define OCULTO 0
 #define ACERTO 1
 #define ERRO 2
+#define QUANTIDADE_NAVIOS 5
+#define LIMITE_TIROS 50
+
+/* Estrutura de um navio */
+typedef struct
+{
+    char nome[30];
+    int tamanho;
+    int linha;
+    int coluna;
+    char orientacao;
+    int partesAtingidas;
+
+} Navio;
+
+/* Estrutura do jogador */
+typedef struct
+{
+    char nome[50];
+    int tirosRestantes;
+    int acertos;
+
+} Jogador;
 
 /* Limpa o terminal */
 void limparTela(void)
@@ -52,6 +75,7 @@ int lerOpcao(void)
     int caractere;
 
     printf("Escolha uma opcao: ");
+    fflush(stdout);
 
     if (fgets(entrada, sizeof(entrada), stdin) == NULL)
     {
@@ -80,10 +104,17 @@ int lerOpcao(void)
 void exibirInstrucoes(void)
 {
     printf("========== INSTRUCOES ==========\n");
-    printf("O tabuleiro possui 10 linhas e 10 colunas.\n");
+
+    printf("O tabuleiro possui %d linhas e %d colunas.\n",
+           TAMANHO, TAMANHO);
+
     printf("As linhas vao de 1 a 10 e as colunas de A a J.\n");
-    printf("Encontre e afunde todos os navios.\n");
-    printf("Voce possui uma quantidade limitada de tiros.\n");
+
+    printf("Encontre e afunde os %d navios.\n",
+           QUANTIDADE_NAVIOS);
+
+    printf("Voce possui %d tiros.\n", LIMITE_TIROS);
+
     printf("Nao repita disparos na mesma posicao.\n");
     printf("================================\n");
 }
@@ -104,7 +135,7 @@ void inicializarTabuleiro(
     }
 }
 
-/* Desenha a borda horizontal do tabuleiro */
+/* Desenha a borda horizontal */
 void exibirBorda(void)
 {
     int j;
@@ -125,9 +156,9 @@ void exibirTabuleiro(
 {
     int i, j;
 
-    /* Exibe as letras das colunas */
     printf("     ");
 
+    /* Exibe as letras das colunas */
     for (j = 0; j < TAMANHO; j++)
     {
         printf("%c", 'A' + j);
@@ -140,15 +171,14 @@ void exibirTabuleiro(
 
     printf("\n");
 
-    /* Borda superior */
     exibirBorda();
 
-    /* Percorre todas as linhas */
+    /* Percorre as linhas */
     for (i = 0; i < TAMANHO; i++)
     {
         printf("%2d  |", i + 1);
 
-        /* Percorre todas as colunas */
+        /* Percorre as colunas */
         for (j = 0; j < TAMANHO; j++)
         {
             switch (tabuleiro[i][j])
@@ -170,7 +200,6 @@ void exibirTabuleiro(
                     break;
             }
 
-            /* Separa as colunas */
             if (j < TAMANHO - 1)
             {
                 printf(" ");
@@ -180,14 +209,45 @@ void exibirTabuleiro(
         printf("|\n");
     }
 
-    /* Borda inferior */
     exibirBorda();
 
-    /* Legenda dos simbolos */
     printf("\nLEGENDA:\n");
     printf("~ - Area oculta\n");
     printf("X - Acerto\n");
     printf("O - Erro\n");
+}
+
+/* Exibe os dados da frota sem alterar os navios */
+void exibirFrota(
+    const Navio frota[QUANTIDADE_NAVIOS])
+{
+    int i;
+    int totalPartes = 0;
+
+    printf("\n============== FROTA ==============\n");
+
+    for (i = 0; i < QUANTIDADE_NAVIOS; i++)
+    {
+        printf("%d - %-17s %d/%d atingidas\n",
+               i + 1,
+               frota[i].nome,
+               frota[i].partesAtingidas,
+               frota[i].tamanho);
+
+        totalPartes += frota[i].tamanho;
+    }
+
+    printf("Total de partes: %d\n", totalPartes);
+}
+
+/* Exibe os dados atuais do jogador */
+void exibirPlacar(Jogador jogador)
+{
+    printf("\n============= PLACAR =============\n");
+
+    printf("Jogador: %s\n", jogador.nome);
+    printf("Tiros restantes: %d\n", jogador.tirosRestantes);
+    printf("Acertos: %d\n", jogador.acertos);
 }
 
 /* Prepara uma nova partida */
@@ -196,6 +256,20 @@ void novaPartida(void)
     int tabuleiroReal[TAMANHO][TAMANHO];
     int tabuleiroVisivel[TAMANHO][TAMANHO];
 
+    /* Cria o vetor de navios */
+    Navio frota[QUANTIDADE_NAVIOS] =
+    {
+        {"Porta-avioes",     5, -1, -1, '-', 0},
+        {"Encouracado",      4, -1, -1, '-', 0},
+        {"Cruzador",         3, -1, -1, '-', 0},
+        {"Submarino",        3, -1, -1, '-', 0},
+        {"Contratorpedeiro", 2, -1, -1, '-', 0}
+    };
+
+    /* Inicializa os dados do jogador */
+    Jogador jogador = {"Jogador", LIMITE_TIROS, 0};
+
+    /* Inicializa os tabuleiros */
     inicializarTabuleiro(tabuleiroReal, AGUA);
     inicializarTabuleiro(tabuleiroVisivel, OCULTO);
 
@@ -204,6 +278,8 @@ void novaPartida(void)
     printf("================================\n\n");
 
     exibirTabuleiro(tabuleiroVisivel);
+    exibirFrota(frota);
+    exibirPlacar(jogador);
 }
 
 /* Funcao principal */
