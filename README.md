@@ -102,5 +102,83 @@ Projeto em desenvolvimento.
 
 
 
+\## Etapa 03 - Criacao e inicializacao das matrizes
+
+
+
+\### Funcionalidades implementadas
+
+
+
+\- Limpeza do terminal utilizando system("cls").
+
+\- Definicao das constantes do jogo.
+
+\- Criacao de duas matrizes 10x10.
+
+\- Inicializacao das posicoes do tabuleiro real.
+
+\- Inicializacao das posicoes do tabuleiro visivel.
+
+\- Preparacao de uma nova partida.
+
+\- Integracao da nova partida ao menu principal.
+
+
+
+\### Conceitos aplicados
+
+
+
+\- Diretivas de pre-processamento (#define).
+
+\- Matrizes bidimensionais.
+
+\- Estruturas de repeticao for.
+
+\- Lacos de repeticao aninhados.
+
+\- Funcoes com parametros.
+
+\- Passagem de matrizes para funcoes.
+
+\- Escopo de variaveis locais.
+
+\- Biblioteca stdlib.h.
+
+
+
+\### Novas funcoes
+
+
+
+\- inicializarTabuleiro(): preenche todas as
+
+&#x20; posicoes de uma matriz com o valor informado.
+
+
+
+\- novaPartida(): cria e inicializa os dois
+
+&#x20; tabuleiros utilizados durante o jogo.
+
+
+
+\### Pendencias
+
+
+
+\- Representacao visual do tabuleiro.
+
+\- Criacao das structs.
+
+\- Posicionamento dos navios.
+
+\- Sistema de disparos.
+
+
+
+
+
 
 

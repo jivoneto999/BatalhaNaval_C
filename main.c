@@ -1,6 +1,12 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
+
+/* Constantes do jogo */
+#define TAMANHO 10
+#define AGUA 0
+#define OCULTO 0
 
 /* Exibe o menu principal */
 void exibirMenu(void)
@@ -30,6 +36,7 @@ int lerOpcao(void)
         return 0;
     }
 
+    /* Descarta entradas maiores que o buffer */
     if (strchr(entrada, '\n') == NULL && !feof(stdin))
     {
         while ((caractere = getchar()) != '\n'
@@ -40,6 +47,7 @@ int lerOpcao(void)
         return -1;
     }
 
+    /* Valida a entrada */
     if (sscanf(entrada, " %1d %c", &opcao, &extra) != 1)
     {
         return -1;
@@ -60,10 +68,56 @@ void exibirInstrucoes(void)
     printf("================================\n");
 }
 
+/* Inicializa todas as posicoes de um tabuleiro */
+void inicializarTabuleiro(
+    int tabuleiro[TAMANHO][TAMANHO],
+    int valor)
+{
+    int i, j;
+
+    for (i = 0; i < TAMANHO; i++)
+    {
+        for (j = 0; j < TAMANHO; j++)
+        {
+            tabuleiro[i][j] = valor;
+        }
+    }
+}
+
+/* Prepara uma nova partida */
+void novaPartida(void)
+{
+    int tabuleiroReal[TAMANHO][TAMANHO];
+    int tabuleiroVisivel[TAMANHO][TAMANHO];
+
+    inicializarTabuleiro(tabuleiroReal, AGUA);
+    inicializarTabuleiro(tabuleiroVisivel, OCULTO);
+
+    printf("\n========== NOVA PARTIDA ==========\n");
+    printf("Tabuleiro real inicializado.\n");
+    printf("Tabuleiro visivel inicializado.\n");
+    printf("Dimensoes: %d x %d\n", TAMANHO, TAMANHO);
+
+    /* Verificacao temporaria das matrizes */
+    printf("Real[0][0]: %d\n", tabuleiroReal[0][0]);
+
+    printf("Real[9][9]: %d\n",
+           tabuleiroReal[TAMANHO - 1][TAMANHO - 1]);
+
+    printf("Visivel[0][0]: %d\n",
+           tabuleiroVisivel[0][0]);
+
+    printf("Visivel[9][9]: %d\n",
+           tabuleiroVisivel[TAMANHO - 1][TAMANHO - 1]);
+}
+
 /* Funcao principal */
 int main(void)
 {
     int opcao;
+
+    /* Limpa o terminal ao iniciar o programa */
+    system("cls");
 
     do
     {
@@ -74,8 +128,7 @@ int main(void)
         switch (opcao)
         {
             case 1:
-                printf("\nIniciando nova partida...\n");
-                printf("Funcionalidade em desenvolvimento.\n");
+                novaPartida();
                 break;
 
             case 2:
