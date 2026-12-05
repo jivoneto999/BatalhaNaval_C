@@ -27,6 +27,12 @@ int main(void)
             case 3:
                 exibirRanking();
                 break;
+            case 4:
+                exibirRankingPontuacao();
+                break;
+            case 5:
+                exibirHistorico();
+                break;
             case 0:
                 printf("Encerrando o jogo...\nObrigado por jogar!\n");
                 break;
@@ -34,7 +40,7 @@ int main(void)
                 printf("Opcao invalida! Tente novamente.\n");
                 break;
         }
-        if (opcao != 0)
+        if (opcao != 0 && opcao != 1)
             pausarTela();
     } while (opcao != 0);
     return 0;

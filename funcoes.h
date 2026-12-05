@@ -12,7 +12,10 @@
 #define MAX_TENTATIVAS 1000
 #define MODO_NORMAL 1
 #define MODO_DIFICIL 2
-#define ARQUIVO_RANKING "ranking.txt"
+#define ARQUIVO_RANKING "ranking.txt" /* Legado: vitorias da versao anterior. */
+#define ARQUIVO_CAMPANHA "campanha.txt"
+#define MODO_MANUAL 1
+#define MODO_SOLO 2
 
 #define POSICAO_VALIDA 1
 #define POSICAO_INVALIDA 0
@@ -37,6 +40,8 @@ typedef struct
     char nome[50];
     int tirosRestantes;
     int acertos;
+    int erros;
+    int repeticoes;
 } Jogador;
 
 /* Prototipos das funcoes do jogo */
@@ -67,14 +72,20 @@ int realizarDisparo(int tabuleiroReal[TAMANHO][TAMANHO],
                     Navio frota[QUANTIDADE_NAVIOS], Jogador *jogador,
                     int linha, int coluna, int dificuldade);
 int contarPartesFrota(const Navio frota[QUANTIDADE_NAVIOS]);
-void jogarPartida(int tabuleiroReal[TAMANHO][TAMANHO],
+int jogarPartida(int tabuleiroReal[TAMANHO][TAMANHO],
                   int tabuleiroVisivel[TAMANHO][TAMANHO],
                   Navio frota[QUANTIDADE_NAVIOS], Jogador *jogador,
-                  int dificuldade);
+                  int dificuldade, int modo);
 int escolherDificuldade(void);
 int lerNomeJogador(Jogador *jogador);
-int salvarVitoria(Jogador jogador, int dificuldade);
+int contarNaviosAfundados(const Navio frota[QUANTIDADE_NAVIOS]);
+int calcularPontuacao(Jogador jogador, int afundados, int dificuldade,
+                     int venceu);
+int salvarCampanha(Jogador jogador, int afundados, int dificuldade,
+                   int modo, int venceu);
 void exibirRanking(void);
+void exibirRankingPontuacao(void);
+void exibirHistorico(void);
 void novaPartida(void);
 
 #endif

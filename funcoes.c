@@ -3,6 +3,52 @@
 #include <string.h>
 #include <stdlib.h>
 #include <ctype.h>
+#include <errno.h>
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
+/* Cores da API do console Windows; saida redirecionada fica sem cores. */
+#define COR_PADRAO -1
+#define COR_AZUL 9
+#define COR_CIANO 11
+#define COR_VERMELHO 12
+#define COR_VERDE 10
+#define COR_AMARELO 14
+
+static void definirCor(int cor)
+{
+#ifdef _WIN32
+    static WORD original;
+    static int inicializado = 0;
+    HANDLE console = GetStdHandle(STD_OUTPUT_HANDLE);
+    CONSOLE_SCREEN_BUFFER_INFO info;
+    DWORD modo;
+    if (!GetConsoleMode(console, &modo) ||
+        !GetConsoleScreenBufferInfo(console, &info))
+        return;
+    if (!inicializado)
+    {
+        original = info.wAttributes;
+        inicializado = 1;
+    }
+    fflush(stdout);
+    SetConsoleTextAttribute(console, cor == COR_PADRAO ? original :
+                            (WORD)((original & ~0x0F) | cor));
+#else
+    (void)cor;
+#endif
+}
+
+static const char *nomeModo(int modo)
+{
+    return modo == MODO_SOLO ? "Solo" : "Desafio manual";
+}
+
+static const char *nomeDificuldade(int dificuldade)
+{
+    return dificuldade == MODO_DIFICIL ? "Dificil" : "Normal";
+}
 
 void limparTela(void)
 {
@@ -39,12 +85,16 @@ int lerLinha(char entrada[], int capacidade)
 
 void exibirMenu(void)
 {
+    definirCor(COR_AZUL);
     printf("================================\n");
-    printf("         BATALHA NAVAL\n");
+    printf("      BATALHA NAVAL v1.0\n");
     printf("================================\n");
+    definirCor(COR_PADRAO);
     printf("1 - Nova partida\n");
     printf("2 - Instrucoes\n");
-    printf("3 - Ranking\n");
+    printf("3 - Ranking de vitorias\n");
+    printf("4 - Ranking de pontuacao (solo)\n");
+    printf("5 - Historico individual de campanha\n");
     printf("0 - Sair\n");
     printf("================================\n");
 }
@@ -79,7 +129,11 @@ void exibirInstrucoes(void)
     printf("Digite 0 durante os disparos para voltar ao menu.\n");
     printf("Escolha posicionamento manual ou aleatorio.\n");
     printf("No manual, outra pessoa monta a frota e entrega o teclado.\n");
-    printf("Vitorias sao registradas no ranking por dificuldade.\n");
+    printf("Vitorias e derrotas concluidas sao salvas na campanha.\n");
+    printf("Ranking de pontuacao: apenas partidas solo, por melhor resultado.\n");
+    printf("Pontos: +100 por acerto, +250 por navio afundado,\n");
+    printf("-20 por agua, -50 por repeticao que gasta tiro.\n");
+    printf("Vitoria: +1000 e +30 por tiro restante. Dificil: 1,5x.\n");
     printf("Posicionamento manual: A1 H ou A1 V.\n");
     printf("H: horizontal; V: vertical.\n");
 }
@@ -127,17 +181,22 @@ void exibirTabuleiro(int tabuleiro[TAMANHO][TAMANHO], int revelar)
                 if (tabuleiro[i][j] == AGUA)
                     printf(".");
                 else
+                {
+                    definirCor(COR_AMARELO);
                     printf("%d", tabuleiro[i][j]);
+                    definirCor(COR_PADRAO);
+                }
             }
             else
             {
                 switch (tabuleiro[i][j])
                 {
-                    case OCULTO: printf("~"); break;
-                    case ACERTO: printf("X"); break;
-                    case ERRO:   printf("O"); break;
+                    case OCULTO: definirCor(COR_AZUL); printf("~"); break;
+                    case ACERTO: definirCor(COR_VERMELHO); printf("X"); break;
+                    case ERRO:   definirCor(COR_CIANO); printf("O"); break;
                     default:     printf("?"); break;
                 }
+                definirCor(COR_PADRAO);
             }
             if (j < TAMANHO - 1)
                 printf(" ");
@@ -172,8 +231,8 @@ void exibirPlacar(Jogador jogador)
     printf("Tiros restantes: %d\n", jogador.tirosRestantes);
     printf("Tiros utilizados: %d\n", LIMITE_TIROS - jogador.tirosRestantes);
     printf("Acertos: %d\n", jogador.acertos);
-    printf("Tiros sem novo acerto: %d\n",
-           LIMITE_TIROS - jogador.tirosRestantes - jogador.acertos);
+    printf("Tiros na agua: %d\n", jogador.erros);
+    printf("Repeticoes que gastaram tiros: %d\n", jogador.repeticoes);
 }
 
 /* Le a coordenada e orientacao. Retorna 0 ao cancelar ou no EOF. */
@@ -335,8 +394,8 @@ int escolherPosicionamento(void)
     {
         limparTela();
         printf("========== NOVA PARTIDA ==========\n");
-        printf("1 - Posicionamento manual\n");
-        printf("2 - Posicionamento aleatorio\n");
+        printf("1 - Desafio manual (outra pessoa monta a frota)\n");
+        printf("2 - Solo (computador monta a frota)\n");
         printf("0 - Voltar ao menu\n");
         opcao = lerOpcao();
 
@@ -399,7 +458,10 @@ int realizarDisparo(int tabuleiroReal[TAMANHO][TAMANHO],
     if (tabuleiroVisivel[linha][coluna] != OCULTO)
     {
         if (dificuldade == MODO_DIFICIL)
+        {
             jogador->tirosRestantes--;
+            jogador->repeticoes++;
+        }
         return DISPARO_REPETIDO;
     }
 
@@ -412,6 +474,7 @@ int realizarDisparo(int tabuleiroReal[TAMANHO][TAMANHO],
     if (idNavio == AGUA)
     {
         tabuleiroVisivel[linha][coluna] = ERRO;
+        jogador->erros++;
         return ERRO;
     }
 
@@ -487,14 +550,36 @@ int lerNomeJogador(Jogador *jogador)
     }
 }
 
-/* Cada vitoria gera uma linha: dificuldade, tabulacao, nome. */
-int salvarVitoria(Jogador jogador, int dificuldade)
+int contarNaviosAfundados(const Navio frota[QUANTIDADE_NAVIOS])
 {
-    FILE *arquivo = fopen(ARQUIVO_RANKING, "a");
+    int i, total = 0;
+    for (i = 0; i < QUANTIDADE_NAVIOS; i++)
+        if (frota[i].partesAtingidas == frota[i].tamanho)
+            total++;
+    return total;
+}
+
+int calcularPontuacao(Jogador jogador, int afundados, int dificuldade, int venceu)
+{
+    int pontos = 100 * jogador.acertos + 250 * afundados -
+                 20 * jogador.erros - 50 * jogador.repeticoes;
+    if (venceu)
+        pontos += 1000 + 30 * jogador.tirosRestantes;
+    if (pontos < 0) pontos = 0;
+    if (dificuldade == MODO_DIFICIL) pontos = pontos * 3 / 2;
+    return pontos;
+}
+
+/* Cada linha guarda uma partida completa; o nome vem por ultimo. */
+int salvarCampanha(Jogador jogador, int afundados, int dificuldade, int modo, int venceu)
+{
+    FILE *arquivo = fopen(ARQUIVO_CAMPANHA, "a");
     int escrito, fechado;
-    if (arquivo == NULL)
-        return 0;
-    escrito = fprintf(arquivo, "%d\t%s\n", dificuldade, jogador.nome);
+    if (arquivo == NULL) return 0;
+    escrito = fprintf(arquivo, "%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%s\n",
+                       modo, dificuldade, venceu, jogador.acertos, jogador.erros,
+                       jogador.repeticoes, afundados,
+                       calcularPontuacao(jogador, afundados, dificuldade, venceu), jogador.nome);
     fechado = fclose(arquivo);
     return escrito >= 0 && fechado == 0;
 }
@@ -502,101 +587,234 @@ int salvarVitoria(Jogador jogador, int dificuldade)
 typedef struct
 {
     char nome[50];
-    unsigned long normal;
-    unsigned long dificil;
+    int modo, dificuldade, venceu, acertos, erros, repeticoes, afundados, pontos;
+} PartidaSalva;
+
+typedef struct
+{
+    char nome[50];
+    unsigned long vitorias[2], derrotas[2], antigas[2];
+    unsigned long partidasSolo, partidasManual, acertos, tiros, pontos;
+    int melhor, melhorSolo;
 } RegistroRanking;
 
-/* Ordena por total de vitorias; desempate alfabetico. */
-static int compararRanking(const void *a, const void *b)
+/* Le linhas completas; descarta registros longos sem interpretar fragmentos. */
+static int lerRegistro(FILE *arquivo, char *linha, int tamanho)
+{
+    int c;
+    while (fgets(linha, tamanho, arquivo) != NULL)
+    {
+        if (strchr(linha, '\n') == NULL)
+        {
+            while ((c = fgetc(arquivo)) != '\n' && c != EOF) { }
+            continue;
+        }
+        linha[strcspn(linha, "\r\n")] = '\0';
+        return 1;
+    }
+    return 0;
+}
+
+static int nomeValido(const char *nome)
+{
+    const unsigned char *p = (const unsigned char *)nome;
+    if (!*p || strlen(nome) >= 50) return 0;
+    for (; *p; p++) if (iscntrl(*p)) return 0;
+    return 1;
+}
+
+/* Limites de largura impedem conversoes de inteiros excessivamente grandes. */
+static int interpretarPartida(char *linha, PartidaSalva *p)
+{
+    int n = 0, tiros;
+    Jogador j = {"", 0, 0, 0, 0};
+    if (sscanf(linha, "%1d\t%1d\t%1d\t%2d\t%2d\t%2d\t%1d\t%5d%n",
+               &p->modo, &p->dificuldade, &p->venceu, &p->acertos, &p->erros,
+               &p->repeticoes, &p->afundados, &p->pontos, &n) != 8 ||
+        linha[n] != '\t' || !nomeValido(linha + n + 1)) return 0;
+    tiros = p->acertos + p->erros + p->repeticoes;
+    if ((p->modo != MODO_MANUAL && p->modo != MODO_SOLO) ||
+        (p->dificuldade != MODO_NORMAL && p->dificuldade != MODO_DIFICIL) ||
+        (p->venceu != 0 && p->venceu != 1) || p->acertos < 0 || p->acertos > 17 ||
+        p->erros < 0 || p->repeticoes < 0 || p->afundados < 0 || p->afundados > 5 ||
+        tiros > LIMITE_TIROS || (p->dificuldade == MODO_NORMAL && p->repeticoes) ||
+        (p->venceu && (p->acertos != 17 || p->afundados != 5)) ||
+        (!p->venceu && (tiros != LIMITE_TIROS || p->acertos == 17 || p->afundados == 5))) return 0;
+    j.acertos = p->acertos; j.erros = p->erros; j.repeticoes = p->repeticoes;
+    j.tirosRestantes = LIMITE_TIROS - tiros;
+    if (p->pontos != calcularPontuacao(j, p->afundados, p->dificuldade, p->venceu)) return 0;
+    strcpy(p->nome, linha + n + 1);
+    return 1;
+}
+
+static RegistroRanking *obterRegistro(RegistroRanking **vetor, size_t *quantidade,
+                                      size_t *capacidade, const char *nome)
+{
+    size_t i, novaCapacidade;
+    RegistroRanking *novo;
+    for (i = 0; i < *quantidade; i++)
+        if (strcmp((*vetor)[i].nome, nome) == 0) return &(*vetor)[i];
+    if (*quantidade == *capacidade)
+    {
+        novaCapacidade = *capacidade ? *capacidade * 2 : 16;
+        if (novaCapacidade < *capacidade || novaCapacidade > (size_t)-1 / sizeof(**vetor)) return NULL;
+        novo = realloc(*vetor, novaCapacidade * sizeof(**vetor));
+        if (!novo) return NULL;
+        *vetor = novo; *capacidade = novaCapacidade;
+    }
+    novo = &(*vetor)[(*quantidade)++];
+    memset(novo, 0, sizeof(*novo));
+    strcpy(novo->nome, nome);
+    return novo;
+}
+
+static int carregarRegistros(RegistroRanking **vetor, size_t *quantidade)
+{
+    FILE *arquivo;
+    size_t capacidade = 0;
+    char linha[256];
+    RegistroRanking *r;
+    PartidaSalva p;
+    int falha = 0, d;
+    *vetor = NULL; *quantidade = 0;
+    arquivo = fopen(ARQUIVO_CAMPANHA, "r");
+    if (arquivo)
+    {
+        while (lerRegistro(arquivo, linha, sizeof(linha)))
+        {
+            if (!interpretarPartida(linha, &p)) continue;
+            r = obterRegistro(vetor, quantidade, &capacidade, p.nome);
+            if (!r) { falha = 1; break; }
+            d = p.dificuldade - 1;
+            if (p.venceu) r->vitorias[d]++; else r->derrotas[d]++;
+            if (p.modo == MODO_SOLO)
+            {
+                r->partidasSolo++;
+                if (p.pontos > r->melhorSolo) r->melhorSolo = p.pontos;
+            }
+            else r->partidasManual++;
+            r->acertos += p.acertos;
+            r->tiros += p.acertos + p.erros + p.repeticoes;
+            r->pontos += p.pontos;
+            if (p.pontos > r->melhor) r->melhor = p.pontos;
+        }
+        if (ferror(arquivo)) falha = 1;
+        fclose(arquivo);
+    }
+    else if (errno != ENOENT) falha = 1;
+    /* Vitorias antigas continuam acessiveis, sem inventar pontos ou tiros. */
+    arquivo = fopen(ARQUIVO_RANKING, "r");
+    if (arquivo)
+    {
+        while (!falha && lerRegistro(arquivo, linha, sizeof(linha)))
+        {
+            if ((linha[0] != '1' && linha[0] != '2') || linha[1] != '\t' || !nomeValido(linha + 2)) continue;
+            r = obterRegistro(vetor, quantidade, &capacidade, linha + 2);
+            if (!r) { falha = 1; break; }
+            r->antigas[linha[0] - '1']++;
+        }
+        if (ferror(arquivo)) falha = 1;
+        fclose(arquivo);
+    }
+    else if (errno != ENOENT) falha = 1;
+    if (falha)
+    {
+        free(*vetor); *vetor = NULL; *quantidade = 0;
+        printf("Nao foi possivel carregar os registros completos.\n");
+    }
+    return !falha;
+}
+
+static unsigned long totalVitorias(const RegistroRanking *r)
+{
+    return r->vitorias[0] + r->vitorias[1] + r->antigas[0] + r->antigas[1];
+}
+
+static int compararVitorias(const void *a, const void *b)
 {
     const RegistroRanking *x = a, *y = b;
-    unsigned long tx = x->normal + x->dificil;
-    unsigned long ty = y->normal + y->dificil;
-    if (tx > ty) return -1;
-    if (tx < ty) return 1;
+    if (totalVitorias(x) != totalVitorias(y)) return totalVitorias(x) > totalVitorias(y) ? -1 : 1;
+    return strcmp(x->nome, y->nome);
+}
+
+static int compararPontos(const void *a, const void *b)
+{
+    const RegistroRanking *x = a, *y = b;
+    if (x->melhorSolo != y->melhorSolo) return x->melhorSolo > y->melhorSolo ? -1 : 1;
     return strcmp(x->nome, y->nome);
 }
 
 void exibirRanking(void)
 {
-    FILE *arquivo;
-    RegistroRanking *registros = NULL, *novo;
-    size_t quantidade = 0, capacidade = 0, i;
-    char entrada[100], *nome;
-    int dificuldade, falha = 0;
-
+    RegistroRanking *r;
+    size_t n, i;
     printf("========== RANKING DE VITORIAS ==========\n");
-    arquivo = fopen(ARQUIVO_RANKING, "r");
-    if (arquivo == NULL)
-    {
-        printf("Nenhum ranking disponivel ou arquivo inacessivel.\n");
-        return;
-    }
-    while (fgets(entrada, sizeof(entrada), arquivo) != NULL)
-    {
-        /* Ignora linhas incompletas ou malformadas. */
-        if (strchr(entrada, '\n') == NULL && !feof(arquivo))
-        {
-            int c;
-            while ((c = fgetc(arquivo)) != '\n' && c != EOF) { }
-            continue;
-        }
-        if ((entrada[0] != '1' && entrada[0] != '2') || entrada[1] != '\t')
-            continue;
-        dificuldade = entrada[0] - '0';
-        nome = entrada + 2;
-        nome[strcspn(nome, "\r\n")] = '\0';
-        if (*nome == '\0' || strlen(nome) >= sizeof(registros[0].nome) ||
-            strchr(nome, '\t') != NULL)
-            continue;
-        for (i = 0; i < quantidade; i++)
-            if (strcmp(registros[i].nome, nome) == 0)
-                break;
-        if (i == quantidade)
-        {
-            if (quantidade == capacidade)
-            {
-                size_t proxima = capacidade == 0 ? 16 : capacidade * 2;
-                if (proxima < capacidade || proxima > (size_t)-1 / sizeof(*registros))
-                {
-                    falha = 1;
-                    break;
-                }
-                novo = realloc(registros, proxima * sizeof(*registros));
-                if (novo == NULL)
-                {
-                    falha = 1;
-                    break;
-                }
-                registros = novo;
-                capacidade = proxima;
-            }
-            strcpy(registros[i].nome, nome);
-            registros[i].normal = 0;
-            registros[i].dificil = 0;
-            quantidade++;
-        }
-        if (dificuldade == MODO_NORMAL)
-            registros[i].normal++;
-        else
-            registros[i].dificil++;
-    }
-    if (ferror(arquivo)) falha = 1;
-    fclose(arquivo);
-    if (falha)
-        printf("Nao foi possivel carregar o ranking completo.\n");
-    else if (quantidade == 0)
-        printf("Nenhuma vitoria registrada.\n");
+    if (!carregarRegistros(&r, &n)) return;
+    if (n) qsort(r, n, sizeof(*r), compararVitorias);
+    if (!n || !totalVitorias(&r[0])) printf("Nenhuma vitoria registrada.\n");
     else
     {
-        qsort(registros, quantidade, sizeof(*registros), compararRanking);
         printf("%-4s %-49s %8s %8s %8s\n", "Pos.", "Jogador", "Normal", "Dificil", "Total");
-        for (i = 0; i < quantidade; i++)
-            printf("%-4lu %-49s %8lu %8lu %8lu\n", (unsigned long)(i + 1),
-                   registros[i].nome, registros[i].normal, registros[i].dificil,
-                   registros[i].normal + registros[i].dificil);
+        for (i = 0; i < n && totalVitorias(&r[i]); i++)
+            printf("%-4lu %-49s %8lu %8lu %8lu\n", (unsigned long)i + 1, r[i].nome,
+                   r[i].vitorias[0] + r[i].antigas[0], r[i].vitorias[1] + r[i].antigas[1], totalVitorias(&r[i]));
     }
-    free(registros);
+    free(r);
+}
+
+void exibirRankingPontuacao(void)
+{
+    RegistroRanking *r;
+    size_t n, i;
+    unsigned long pos = 0;
+    printf("========== RANKING DE PONTUACAO (SOLO) ==========\n");
+    printf("Melhor pontuacao individual, em qualquer dificuldade.\n");
+    if (!carregarRegistros(&r, &n)) return;
+    if (n) qsort(r, n, sizeof(*r), compararPontos);
+    printf("%-4s %-49s %8s\n", "Pos.", "Jogador", "Pontos");
+    for (i = 0; i < n; i++)
+        if (r[i].partidasSolo) printf("%-4lu %-49s %8d\n", ++pos, r[i].nome, r[i].melhorSolo);
+    if (!pos) printf("Nenhuma partida solo registrada.\n");
+    free(r);
+}
+
+void exibirHistorico(void)
+{
+    RegistroRanking *r;
+    Jogador jogador = {"", 0, 0, 0, 0};
+    size_t n, i;
+    unsigned long v, d, total;
+    FILE *arquivo;
+    char linha[256];
+    PartidaSalva p;
+    unsigned long numero = 0;
+    printf("========== HISTORICO INDIVIDUAL ==========\n");
+    if (!lerNomeJogador(&jogador)) return;
+    if (!carregarRegistros(&r, &n)) return;
+    for (i = 0; i < n; i++) if (strcmp(r[i].nome, jogador.nome) == 0) break;
+    if (i == n) { printf("Nenhuma campanha encontrada para esse nome.\n"); free(r); return; }
+    v = r[i].vitorias[0] + r[i].vitorias[1];
+    d = r[i].derrotas[0] + r[i].derrotas[1];
+    total = v + d;
+    printf("\nComandante: %s\nPartidas completas: %lu | Vitorias: %lu | Derrotas: %lu\n", r[i].nome, total, v, d);
+    printf("Normal: %lu V / %lu D | Dificil: %lu V / %lu D\n", r[i].vitorias[0], r[i].derrotas[0], r[i].vitorias[1], r[i].derrotas[1]);
+    printf("Solo: %lu | Desafio manual: %lu\n", r[i].partidasSolo, r[i].partidasManual);
+    printf("Taxa de vitoria: %.1f%% | Precisao: %.1f%%\n", total ? 100.0*v/total : 0.0, r[i].tiros ? 100.0*r[i].acertos/r[i].tiros : 0.0);
+    printf("Acertos: %lu | Tiros: %lu\n", r[i].acertos, r[i].tiros);
+    printf("Pontos acumulados: %lu | Melhor: %d | Melhor solo: %d\n", r[i].pontos, r[i].melhor, r[i].melhorSolo);
+    if (r[i].antigas[0] || r[i].antigas[1])
+        printf("Vitorias antigas (sem estatisticas): %lu normal / %lu dificil\n", r[i].antigas[0], r[i].antigas[1]);
+    free(r);
+    arquivo = fopen(ARQUIVO_CAMPANHA, "r");
+    if (!arquivo) return;
+    printf("\n--- PARTIDAS EM ORDEM DE REGISTRO ---\n");
+    while (lerRegistro(arquivo, linha, sizeof(linha)))
+        if (interpretarPartida(linha, &p) && strcmp(p.nome, jogador.nome) == 0)
+            printf("%lu. %-8s | %-14s | %-7s | %d/%d acertos | %d pontos\n", ++numero,
+                   p.venceu ? "Vitoria" : "Derrota", nomeModo(p.modo), nomeDificuldade(p.dificuldade),
+                   p.acertos, p.acertos+p.erros+p.repeticoes, p.pontos);
+    if (ferror(arquivo)) printf("Falha ao ler os detalhes da campanha.\n");
+    fclose(arquivo);
 }
 
 /* Exibe um tabuleiro sem marcas, mas conserva o historico na matriz visivel. */
@@ -608,31 +826,45 @@ static void exibirTabuleiroDificil(void)
     printf("Modo dificil: historico de disparos oculto.\n");
 }
 
-/* Resultado formal: apenas vitorias sao gravadas. */
+/* Resultado final: revela a frota e salva uma unica partida concluida. */
 static void finalizarPartida(Jogador jogador,
                              const Navio frota[QUANTIDADE_NAVIOS],
-                             int dificuldade, int venceu)
+                             int tabuleiroReal[TAMANHO][TAMANHO],
+                             int tabuleiroVisivel[TAMANHO][TAMANHO],
+                             int dificuldade, int modo, int venceu)
 {
+    int afundados = contarNaviosAfundados(frota);
+    int tiros = LIMITE_TIROS - jogador.tirosRestantes;
     limparTela();
+    definirCor(venceu ? COR_VERDE : COR_VERMELHO);
     printf("========== %s ==========\n", venceu ? "VITORIA!" : "DERROTA!");
+    definirCor(COR_PADRAO);
     printf("%s\n", venceu ? "Todos os navios foram afundados!" : "Seus tiros acabaram!");
-    printf("Dificuldade: %s\n", dificuldade == MODO_DIFICIL ? "Dificil" : "Normal");
+    printf("Modalidade: %s | Dificuldade: %s\n", nomeModo(modo), nomeDificuldade(dificuldade));
+    printf("\n=== FROTA REVELADA ===\n");
+    exibirTabuleiro(tabuleiroReal, 1);
+    printf("\n=== SEUS DISPAROS ===\n");
+    exibirTabuleiro(tabuleiroVisivel, 0);
     exibirFrota(frota);
     exibirPlacar(jogador);
-    if (venceu)
-    {
-        if (salvarVitoria(jogador, dificuldade))
-            printf("\nVitoria registrada no ranking!\n");
-        else
-            printf("\nNao foi possivel salvar a vitoria no ranking.\n");
-    }
+    printf("Navios afundados: %d/%d\n", afundados, QUANTIDADE_NAVIOS);
+    printf("Precisao: %.1f%%\n", tiros ? 100.0 * jogador.acertos / tiros : 0.0);
+    definirCor(COR_AMARELO);
+    printf("Pontuacao final: %d\n", calcularPontuacao(jogador, afundados, dificuldade, venceu));
+    definirCor(COR_PADRAO);
+    if (salvarCampanha(jogador, afundados, dificuldade, modo, venceu))
+        printf("\nResultado salvo no historico de campanha.\n");
+    else
+        printf("\nNao foi possivel salvar o resultado.\n");
+    if (modo == MODO_MANUAL)
+        printf("Desafio manual nao entra no ranking de pontuacao.\n");
 }
 
 /* Controla os disparos e redesenha o tabuleiro a cada jogada. */
-void jogarPartida(int tabuleiroReal[TAMANHO][TAMANHO],
+int jogarPartida(int tabuleiroReal[TAMANHO][TAMANHO],
                   int tabuleiroVisivel[TAMANHO][TAMANHO],
                   Navio frota[QUANTIDADE_NAVIOS], Jogador *jogador,
-                  int dificuldade)
+                  int dificuldade, int modo)
 {
     int linha = 0, coluna = 0, leitura, idNavio;
     int resultado = 0;
@@ -643,12 +875,15 @@ void jogarPartida(int tabuleiroReal[TAMANHO][TAMANHO],
         limparTela();
         printf("========== BATALHA NAVAL ==========%s\n\n",
                dificuldade == MODO_DIFICIL ? " [DIFICIL]" : " [NORMAL]");
+        printf("Modalidade: %s\n\n", nomeModo(modo));
         if (dificuldade == MODO_DIFICIL)
             exibirTabuleiroDificil();
         else
             exibirTabuleiro(tabuleiroVisivel, 0);
         exibirFrota(frota);
         exibirPlacar(*jogador);
+        printf("Pontuacao parcial: %d\n", calcularPontuacao(*jogador,
+               contarNaviosAfundados(frota), dificuldade, 0));
 
         switch (resultado)
         {
@@ -681,16 +916,16 @@ void jogarPartida(int tabuleiroReal[TAMANHO][TAMANHO],
         if (jogador->acertos == totalPartes || jogador->tirosRestantes == 0)
         {
             pausarTela();
-            finalizarPartida(*jogador, frota, dificuldade,
-                             jogador->acertos == totalPartes);
-            return;
+            finalizarPartida(*jogador, frota, tabuleiroReal, tabuleiroVisivel,
+                             dificuldade, modo, jogador->acertos == totalPartes);
+            return 1;
         }
 
         leitura = lerDisparo(&linha, &coluna);
         if (leitura == 0)
         {
             printf("\nPartida cancelada.\n");
-            return;
+            return 0;
         }
         if (leitura == -1)
         {
@@ -702,7 +937,7 @@ void jogarPartida(int tabuleiroReal[TAMANHO][TAMANHO],
     }
 }
 
-void novaPartida(void)
+static int executarNovaPartida(void)
 {
     int modo, dificuldade;
     int tabuleiroReal[TAMANHO][TAMANHO];
@@ -715,7 +950,7 @@ void novaPartida(void)
         {"Submarino",        3, -1, -1, '-', 0},
         {"Contratorpedeiro", 2, -1, -1, '-', 0}
     };
-    Jogador jogador = {"Jogador", LIMITE_TIROS, 0};
+    Jogador jogador = {"Jogador", LIMITE_TIROS, 0, 0, 0};
 
     inicializarTabuleiro(tabuleiroReal, AGUA);
     inicializarTabuleiro(tabuleiroVisivel, OCULTO);
@@ -726,7 +961,7 @@ void novaPartida(void)
     {
         limparTela();
         printf("Partida cancelada.\n");
-        return;
+        return 0;
     }
 
     dificuldade = escolherDificuldade();
@@ -734,17 +969,17 @@ void novaPartida(void)
     {
         limparTela();
         printf("Partida cancelada.\n");
-        return;
+        return 0;
     }
     limparTela();
     if (!lerNomeJogador(&jogador))
     {
         limparTela();
         printf("Partida cancelada.\n");
-        return;
+        return 0;
     }
 
-    if (modo == 1)
+    if (modo == MODO_MANUAL)
     {
         limparTela();
         printf("Outra pessoa deve posicionar a frota sem o jogador olhar.\n");
@@ -753,7 +988,7 @@ void novaPartida(void)
         {
             limparTela();
             printf("Posicionamento cancelado.\n");
-            return;
+            return 0;
         }
 
         limparTela();
@@ -772,10 +1007,31 @@ void novaPartida(void)
         {
             limparTela();
             printf("Nao foi possivel posicionar a frota. Inicie outra partida.\n");
-            return;
+            return 0;
         }
     }
 
     /* A frota permanece oculta durante todos os disparos. */
-    jogarPartida(tabuleiroReal, tabuleiroVisivel, frota, &jogador, dificuldade);
+    return jogarPartida(tabuleiroReal, tabuleiroVisivel, frota, &jogador, dificuldade, modo);
+}
+
+/* Reinicia a partida sem recursao e sem reaproveitar dados anteriores. */
+void novaPartida(void)
+{
+    int opcao;
+    do
+    {
+        if (!executarNovaPartida())
+        {
+            pausarTela();
+            return;
+        }
+        do
+        {
+            printf("\n1 - Jogar novamente | 0 - Voltar ao menu\n");
+            opcao = lerOpcao();
+            if (opcao != 0 && opcao != 1)
+                printf("Opcao invalida!\n");
+        } while (opcao != 0 && opcao != 1);
+    } while (opcao == 1);
 }
