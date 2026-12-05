@@ -8,10 +8,29 @@
 #define AGUA 0
 #define OCULTO 0
 
+/* Limpa o terminal */
+void limparTela(void)
+{
+    system("cls");
+}
+
+/* Aguarda o jogador pressionar ENTER */
+void pausarTela(void)
+{
+    int caractere;
+
+    printf("\nPressione ENTER para continuar...");
+
+    while ((caractere = getchar()) != '\n'
+           && caractere != EOF)
+    {
+    }
+}
+
 /* Exibe o menu principal */
 void exibirMenu(void)
 {
-    printf("\n================================\n");
+    printf("================================\n");
     printf("         BATALHA NAVAL\n");
     printf("================================\n");
     printf("1 - Nova partida\n");
@@ -59,7 +78,7 @@ int lerOpcao(void)
 /* Exibe as instrucoes do jogo */
 void exibirInstrucoes(void)
 {
-    printf("\n========== INSTRUCOES ==========\n");
+    printf("========== INSTRUCOES ==========\n");
     printf("O tabuleiro possui 10 linhas e 10 colunas.\n");
     printf("Informe uma linha e uma coluna para atirar.\n");
     printf("Encontre e afunde todos os navios.\n");
@@ -93,7 +112,7 @@ void novaPartida(void)
     inicializarTabuleiro(tabuleiroReal, AGUA);
     inicializarTabuleiro(tabuleiroVisivel, OCULTO);
 
-    printf("\n========== NOVA PARTIDA ==========\n");
+    printf("========== NOVA PARTIDA ==========\n");
     printf("Tabuleiro real inicializado.\n");
     printf("Tabuleiro visivel inicializado.\n");
     printf("Dimensoes: %d x %d\n", TAMANHO, TAMANHO);
@@ -116,14 +135,17 @@ int main(void)
 {
     int opcao;
 
-    /* Limpa o terminal ao iniciar o programa */
-    system("cls");
-
     do
     {
+        /* Limpa a tela antes de exibir o menu */
+        limparTela();
+
         exibirMenu();
 
         opcao = lerOpcao();
+
+        /* Limpa a tela antes de executar a opcao */
+        limparTela();
 
         switch (opcao)
         {
@@ -136,18 +158,24 @@ int main(void)
                 break;
 
             case 3:
-                printf("\nRanking de jogadores.\n");
+                printf("========== RANKING ==========\n");
                 printf("Funcionalidade em desenvolvimento.\n");
                 break;
 
             case 0:
-                printf("\nEncerrando o jogo...\n");
+                printf("Encerrando o jogo...\n");
                 printf("Obrigado por jogar!\n");
                 break;
 
             default:
-                printf("\nOpcao invalida! Tente novamente.\n");
+                printf("Opcao invalida! Tente novamente.\n");
                 break;
+        }
+
+        /* Aguarda antes de retornar ao menu */
+        if (opcao != 0)
+        {
+            pausarTela();
         }
 
     } while (opcao != 0);
